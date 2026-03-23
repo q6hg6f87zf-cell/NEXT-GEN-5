@@ -2040,14 +2040,16 @@ return`<div class="card" style="margin-bottom:10px"> <div class="section-title">
   }).join('')}`;
 }
 
-function renderMapLocation(){
-const loc=WORLD_LOCATIONS.find(l=>l.id===STATE.mapLocation);if(!loc)return'';
-if(loc.id === 'hq') return renderHQ(); // ✦ Route to custom HQ Dashboard
-
-const danger=STATE.mapDanger[loc.id]??loc.danger;
-const pins=STATE.mapPins.filter(p=>p.location===loc.id);
-const event=STATE.mapEvents[loc.id]||'';
-return`<button class="btn btn-sm" style="margin-bottom:14px" onclick="STATE.mapLocation=null;STATE.showAddPin=false;render()">← Back</button>
+function renderMapLocation() {
+  const loc=WORLD_LOCATIONS.find(l=>l.id===STATE.mapLocation);if(!loc)return'';
+  if(loc.id === 'hq') return renderHQ(); 
+  
+  const danger=STATE.mapDanger[loc.id]??loc.danger;
+  const pins=STATE.mapPins.filter(p=>p.location===loc.id);
+  const event=STATE.mapEvents[loc.id]||'';
+  
+  return `
+  <button class="btn btn-sm" style="margin-bottom:14px" onclick="STATE.mapLocation=null;STATE.showAddPin=false;render()">← Back</button>
 
   <div class="card-glow" style="border-color:${loc.color}60;background:linear-gradient(135deg,${loc.color}12,rgba(5,4,18,0.98))">
     <div style="font-size:2.5rem;margin-bottom:6px">${loc.icon}</div>
@@ -2069,12 +2071,28 @@ return`<button class="btn btn-sm" style="margin-bottom:14px" onclick="STATE.mapL
     </div>
   </div>
 
+  <div class="card" style="border-color:var(--blue)40">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
+      <div class="section-title" style="margin-bottom:0; color:var(--blue)">🎁 SMART LOOT DROP</div>
+    </div>
+    <div class="info-bar">Rarity scales with Player Luck. Danger Level scales Curse probability.</div>
+    <div style="display:flex; gap:8px; margin-bottom:4px">
+      <select class="select" id="loot-player-select" style="flex:1">
+        <option value="">— Select Player (For LCK Math) —</option>
+        ${STATE.players.filter(p=>!p.isDead).map(p=>`<option value="${p.id}">${p.charname}</option>`).join('')}
+      </select>
+      <button class="btn btn-purple" style="background:var(--blue); color:#000" onclick="rollSmartLoot('${loc.id}', document.getElementById('loot-player-select').value)">🎲 Unbox</button>
+    </div>
+  </div>
+
   <div class="card"><div class="section-title">📡 Active Event</div>
     <textarea class="textarea" style="min-height:55px" oninput="STATE.mapEvents['${loc.id}']=this.value;save('map_events',STATE.mapEvents)" placeholder="What's happening here...">${esc(event)}</textarea>
   </div>
+  
   <div class="card"><div class="section-title">Features</div>
     ${loc.features.map(f=>`<div style="display:flex;gap:8px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.72rem;color:var(--dim);font-family:Arial,sans-serif"><span style="color:${loc.color};flex-shrink:0">✦</span>${f}</div>`).join('')}
   </div>
+
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
       <div class="section-title" style="margin-bottom:0">📍 Pins (${pins.length})</div>
@@ -2091,8 +2109,7 @@ return`<button class="btn btn-sm" style="margin-bottom:14px" onclick="STATE.mapL
       <button class="btn btn-purple" onclick="addPin('${loc.id}')">📍 Place Pin</button>
     </div>`:''}
     ${pins.length===0?`<div style="color:var(--dimmer);font-size:0.72rem;text-align:center;padding:12px 0;font-family:Arial,sans-serif">No pins yet.</div>`
-    :Object.
-entries(PIN_TYPES).map(([k,pt])=>{
+    :Object.entries(PIN_TYPES).map(([k,pt])=>{
       const typePins = pins.filter(p=>p.type===k);
       if(!typePins.length) return '';
       return `<div style="margin-bottom:10px">
@@ -2103,8 +2120,32 @@ entries(PIN_TYPES).map(([k,pt])=>{
         </div>`).join('')}
       </div>`;
     }).join('')}
-  </div>`;
+  </div>
+
+  ${STATE.activeLootDrop ? `
+    <div class="modal-overlay active" style="display:flex; align-items:center; justify-content:center; padding:16px; z-index:999; backdrop-filter:blur(8px); background:rgba(0,0,0,0.85)">
+      <div class="card-glow" style="width:100%; max-width:380px; border-color:${STATE.activeLootDrop.isCursed ? 'var(--red)' : STATE.activeLootDrop.color}; text-align:center; box-shadow:0 0 40px ${STATE.activeLootDrop.isCursed ? 'var(--red)' : STATE.activeLootDrop.color}40">
+        <div style="font-size:0.6rem; color:var(--dim); text-transform:uppercase; letter-spacing:2px; margin-bottom:10px">Location: ${esc(STATE.activeLootDrop.locName)}</div>
+        <div style="font-size:3.5rem; margin-bottom:10px; text-shadow:0 0 20px ${STATE.activeLootDrop.color}">${STATE.activeLootDrop.isCursed ? '👁️' : '🎁'}</div>
+        <div style="font-size:0.8rem; color:var(--dim); margin-bottom:4px">d100 Roll + LCK: <span style="color:#fff; font-weight:bold">${STATE.activeLootDrop.rollScore}</span></div>
+        <div style="font-size:1.6rem; font-weight:bold; color:${STATE.activeLootDrop.color}; font-family:'Cinzel',serif; margin-bottom:12px; letter-spacing:2px">
+          [ ${STATE.activeLootDrop.rarity.toUpperCase()} ]
+        </div>
+        ${STATE.activeLootDrop.isCursed ? `
+          <div style="background:rgba(239,83,80,0.15); border:1px solid var(--red); padding:10px; border-radius:6px; color:var(--red); font-weight:bold; font-size:0.85rem; margin-bottom:15px">
+            ⚠️ VOID-TOUCHED (CURSED) ⚠️
+            <div style="font-size:0.65rem; color:#ffcdd2; font-weight:normal; margin-top:6px; font-family:Arial,sans-serif">Danger Level ${STATE.activeLootDrop.danger} infection. Bring to HQ to purify.</div>
+          </div>
+        ` : `
+          <div style="font-size:0.75rem; color:var(--green); margin-bottom:15px; background:rgba(102,187,106,0.1); padding:8px; border-radius:6px; border:1px solid var(--green)">✓ Clean Drop. No infection detected.</div>
+        `}
+        <button class="btn btn-purple btn-full" style="font-size:0.9rem; padding:12px" onclick="STATE.activeLootDrop=null; render()">Collect & Close</button>
+      </div>
+    </div>
+  ` : ''}
+  `;
 }
+
 
 // ═══════════════════════════════════════════════════
 // REMAINING UI TAB RENDERERS
@@ -2926,6 +2967,46 @@ function renderHQ() {
   }
 
   return hqNav + content;
+}
+// ✦ Phase 4: Smart Loot & Environmental Curses
+function rollSmartLoot(locId, playerId) {
+  const loc = WORLD_LOCATIONS.find(l => l.id === locId);
+  const p = STATE.players.find(x => x.id == playerId);
+  const danger = STATE.mapDanger[locId] ?? loc.danger;
+  
+  let lck = 0;
+  if (p) {
+    const stats = getPlayerStats(p);
+    lck = stats.LCK || 0;
+    // Scavenger Crow passive buff: +5 to loot rolls!
+    if (p.companion && p.companion.type === 'Scavenger Crow' && p.companion.status === 'active') {
+      lck += 5; 
+    }
+  }
+
+  // The d100 Roll
+  let roll = Math.floor(Math.random() * 100) + 1 + lck;
+  let rarity = "Common"; let color = "#aaa";
+  
+  if (roll > 50 && roll <= 75) { rarity = "Uncommon"; color = "#66bb6a"; }
+  else if (roll > 75 && roll <= 90) { rarity = "Rare"; color = "#4fc3f7"; }
+  else if (roll > 90 && roll <= 98) { rarity = "Legendary"; color = "#ffd54f"; }
+  else if (roll > 98) { rarity = "Mythic"; color = "#ce93d8"; }
+
+  // Environmental Curse check (Approach B: Danger Level scales the risk)
+  let isCursed = false;
+  const curseRoll = Math.floor(Math.random() * 100) + 1;
+  const curseChance = danger * 10; // Danger 1 = 10%, Danger 5 = 50%
+  if (curseRoll <= curseChance) isCursed = true;
+
+  STATE.activeLootDrop = {
+     rarity, color, isCursed, locName: loc.name, rollScore: roll, player: p ? p.charname : 'Party', danger
+  };
+  
+  if(STATE.sessionActive) {
+    addLog({type:'item', who:p ? p.charname : 'Party', what:`Unboxed ${rarity} loot at ${loc.name}${isCursed?' [VOID-TOUCHED]':''}`});
+  }
+  saveAll(); render();
 }
 
 
